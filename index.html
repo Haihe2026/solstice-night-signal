@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Signal · Teruns</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;margin:0;background:#081623;color:#f5ece4}main{max-width:994px;margin:auto;padding:10px}header,section,label,div{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:10px 0}header{justify-content:space-between}small{letter-spacing:2px;font:11px monospace;color:#ffe4ae}h1{font:italic bold clamp(24px,5vw,42px) Georgia;margin:0}canvas{width:100%;display:block;border-radius:12px}input{flex:1;min-width:78px;accent-color:#ffbc72;height:33px}output{font:14px monospace}button,select{border-radius:10px;min-height:44px;border:1px solid #457081;background:#123149;color:#fff;padding:8px 11px;font:bold 14px system-ui;cursor:pointer}button:hover{border-color:white}#play,#special{background:#ffd799;color:#201523}#play{width:75px}p,a{color:#aed7da}select{flex:1}@media(max-width:460px){main{padding:7px}div button{flex:auto}div,section,label{gap:5px;margin:8px 0}header{margin:5px 0 10px}}
+</style>
+<main><header><h1>Night Signal</h1><small>TERUNS / 32 × 32</small></header>
+<canvas width="960" height="600" aria-label="A raccoon stationmaster raises a lantern. A steam train arrives in the snowy mountains."></canvas>
+<section><button id="play">Play</button><input aria-label="Position" id="time" type="range" min="0" max="8" step=".01" value="0"><output id="clock"></output></section>
+<label>Sprite<select id="option"><option value="0">Cranberry</option><option value="1">Glacier</option><option value="2">Outline</option></select></label>
+<div><button id="check">At arrival</button><button id="save">Save PNG</button><button id="reset">Reset</button></div>
+<div><button id="special">Save 32 × 32 PNG</button><a href="demo.mp4">Watch film</a></div>
+<p>At arrival, switch between Outline and Cranberry. Watch the ears and lantern handle. Save the sprite on transparency or save the entire scene.</p><p>Original offline illustration. No model runs here.</p></main>
+<script>
+'use strict'
+const $=s=>document.getElementById(s),canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),tau=2*Math.PI,{sin,cos,PI}=Math
+let running=false,seconds=0,handle,origin
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+function paint(t){
+ seconds=Math.max(0,Math.min(t,8));$('time').value=seconds;$('clock').value=seconds.toFixed(2)+' s'
+ $('play').textContent=running?'Pause':seconds===8?'Replay':'Play'
+ c.save();draw(seconds,+$('option').value);c.restore()
+}
+function pause(){running=false;cancelAnimationFrame(handle);$('play').textContent=seconds===8?'Replay':'Play'}
+function tick(ms){if(!running)return;let t=(ms-origin)/1000;if(t>=8)pause();paint(t);if(running)handle=requestAnimationFrame(tick)}
+function play(){if(seconds===8)seconds=0;running=true;origin=performance.now()-seconds*1000;tick(performance.now())}
+$('play').onclick=()=>running?pause():play()
+$('time').oninput=e=>{pause();paint(+e.target.value)}
+$('option').onchange=()=>{pause();paint(seconds)}
+$('check').onclick=()=>{pause();paint(7.5)}
+$('reset').onclick=()=>{pause();$('option').selectedIndex=0;paint(0)}
+$('save').onclick=()=>{pause();canvas.toBlob(b=>download(b,'signal-'+seconds.toFixed(2)+'-'+$('option').value+'.png'))}
+// Every sprite is drawn on a separate transparent 32 x 32 canvas.
+const ico=document.createElement('canvas');ico.width=ico.height=32
+const p=ico.getContext('2d')
+function sprite(t,mode){
+ p.clearRect(0,0,32,32)
+ const k='#15142d',br='#734148',mid='#ac7061',w='#ffdfa5',snow='#fffae4',gold='#ffb43e',red=mode===1?'#19b9cb':'#eb394c',dark=mode===1?'#154584':'#8c2037',blue='#254065'
+ function r(x,y,a,b,col){p.fillStyle=col;p.fillRect(x,y,a,b)}
+ function lined(x,y,a,b,col){r(x-1,y-1,a+2,b+2,k);r(x,y,a,b,col)}
+ // Ringed tail and boots
+ lined(1,21,5,6,br);lined(3,24,7,5,mid);r(1,23,4,2,k);r(4,26,2,3,k);r(1,25,3,1,w);r(2,26,2,1,mid);r(1,21,3,1,w)
+ lined(8,28,5,3,blue);lined(16,28,5,3,blue);r(9,29,3,1,mid);r(18,29,3,1,mid)
+ lined(8,19,12,9,dark);r(10,20,9,7,red);r(14,24,1,4,k);r(16,24,1,1,gold);r(16,26,1,1,gold)
+ lined(6,21,3,5,red);r(6,25,3,2,k);r(6,24,3,1,w)
+ // Ears, cheek fur and mask
+ for(let i=0;i<2;i++){
+  p.save();if(i){p.translate(28,0);p.scale(-1,1)}
+  lined(5,4,4,6,mid);r(6,5,2,4,k);r(5,4,3,1,w)
+  r(4,10,10,8,k);r(3,13,11,4,k);r(5,16,9,3,k);r(7,18,7,2,k)
+  r(5,10,9,6,mid);r(4,14,8,2,br);r(6,16,8,2,w);r(8,18,6,1,w)
+  r(5,13,7,3,k);r(7,12,4,1,k);r(7,16,4,1,br)
+  r(8,11,3,1,w);r(12,11,2,5,w)
+  p.restore()
+ }
+ if(Math.abs(t-2)>.13&&Math.abs(t-6.3)>.14)for(let i of [9,17]){r(i,13,2,2,'#48b1b7');r(i,13,1,1,snow)}
+ else{r(8,14,3,1,w);r(17,14,3,1,w)}
+ r(11,16,6,2,snow);r(13,15,3,2,k);r(14,17,1,1,br)
+ // Uniform cap
+ lined(8,3,12,5,blue);lined(10,2,8,1,blue);r(9,3,10,3,blue);r(10,2,7,1,'#477496')
+ r(8,7,12,1,gold);r(6,8,17,2,k);r(9,8,12,1,'#47658c');r(13,4,3,2,gold);r(14,4,1,1,snow)
+ lined(8,20,12,2,red);r(10,20,9,1,'#ff8a57');r(10,22,2,3,dark)
+ // The lantern pivots with the paw
+ let lift=raise(t),h=18-lift
+ for(let j=0;j<6;j++)lined(19+j,21-Math.round(j*lift/5),2,3,k)
+ for(let j=0;j<5;j++)r(19+j,21-Math.round(j*lift/5),2,3,j<4?red:gold)
+ r(23,h+2,2,1,w);r(25,h,5,1,k);r(25,h,1,4,k);r(29,h,1,4,k)
+ r(24,h+3,7,8,k);r(25,h+4,5,6,gold);r(26,h+5,3,4,snow);r(24,h+4,7,1,br);r(24,h+9,7,1,br)
+ if(mode===2){
+  // Eight-neighbor exterior silhouette, for visual comparison only.
+  let {data}=p.getImageData(0,0,32,32);p.clearRect(0,0,32,32)
+  for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+   let on=(a,b)=>a>=0&&b>=0&&a<32&&b<32&&data[(b*32+a)*4+3]
+   if(on(x,y)){
+    let edge=false
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(!on(x+i,y+j))edge=true
+    r(x,y,1,1,edge?'#ffe4ab':k)
+   }
+  }
+ }
+}
+function raise(t){return Math.round(10*Math.min(1,Math.max(0,(t-.55)/1.1),Math.max(0,(8.2-t)/1.6)))}
+function draw(t,mode){
+ c.imageSmoothingEnabled=false;c.scale(6,6)
+ function b(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.floor(x),Math.floor(y),w,h)}
+ function disk(x,y,r,col){for(let i=-r;i<=r;i++){let l=Math.floor(Math.sqrt(r*r-i*i));b(x-l,y+i,l*2+1,1,col)}}
+ const black='#131631',ice='#b8d8ec',cream='#fff0bb',light='#ffb55d',steel='#47557a'
+ const sky=['#151733','#20204b','#302761','#493468','#784568','#ae5466','#e97468','#ffac77']
+ for(let j=0;j<8;j++)b(0,8*j,160,8,sky[j])
+ for(let i=0;i<105;i++){let x=(i*87)%160,y=i*i*53%46;b(x,y,1,1,sin(i+t*3)>.45?cream:'#9568a2')}
+ disk(106,20,12,'#fd9c74');disk(106,19,11,cream)
+ for(let i=0;i<9;i++){let x=(i*43+2*t)%198-27,y=16+i*i*97%26;b(x,y,18,1,'#f88676');b(x+5,y-1,7,1,'#f88676')}
+ for(let i=0;i<8;i++){
+  let x=i*28-16,y=26+(i*37)%21
+  for(let j=0;j<36;j++){
+   let l=Math.round(j*1.16)
+   b(x-l,y+j,l+1,1,j<8+3*sin(j)?'#ffbf9e':'#755482');b(x,y+j,l,1,j<6?'#a682a4':'#413666')
+  }
+ }
+ for(let i=0;i<30;i++){
+  let x=i*7,y=39+i*17%19
+  b(x,y,2,26,black)
+  for(let j=0;j<17;j++){let r=Math.floor(j%6*.6+j*.16);b(x-r,y+j,2*r+1,1,'#242544')}
+ }
+ b(0,56,160,44,'#444066');b(0,65,160,7,'#68658b')
+ // Signal and rails
+ b(72,30,2,40,black);b(70,28,6,10,black);disk(73,32,2,t<1.6?'#ff5346':'#60edb6')
+ b(0,72,160,2,ice);b(0,76,160,1,steel)
+ for(let j=0;j<24;j++)b(j*8,74,5,1,'#6d4f62')
+ const f=Math.min(1,Math.max(0,(t-1.45)/5.1)),dist=Math.round(93*(1-f)**2),x=81+dist
+ // Smoke curls downwind, followed by locomotive
+ for(let j=12;j>=0;j--){
+  let z=(j+t*3)%13
+  disk(x+13+z*4.6,39-z*1.55+2*sin(z*2),2+Math.floor(z*.34),z>9?'#e8bdd459':z>5?'#ffcab2a3':'#ffe0be')
+ }
+ b(x+52,41,90,26,'#742d49');b(x+51,40,90,3,black)
+ for(let j=0;j<7;j++){b(x+56+j*10,46,7,11,black);b(x+57+j*10,47,5,7,light)}
+ b(x+2,49,42,17,black);b(x+3,50,32,11,'#773148');b(x+3,50,30,2,'#d95844')
+ b(x+9,39,7,12,black);b(x+8,38,9,3,black);b(x+10,42,1,6,steel);b(x+8,38,9,1,light)
+ b(x+22,45,6,6,black);b(x+23,45,4,1,light)
+ for(let i=0;i<4;i++)b(x+7+7*i,50,1,12,'#ff9964')
+ b(x+31,39,21,24,black);b(x+32,41,19,20,'#ab3b42');b(x+29,37,25,4,black);b(x+29,37,25,1,ice)
+ for(let i=0;i<2;i++){let a=x+34+i*8;b(a,43,7,12,black);b(a+1,44,5,9,light);b(a+1,44,5,4,cream)}
+ b(x+53,65,47,3,black)
+ for(let j=0;j<4;j++){disk(x+60+10*j,68,4,black);disk(x+60+10*j,68,2,steel)}
+ b(x,63,57,2,'#ffa45e');b(x-1,65,4,3,'#9a3d43')
+ for(let i=0;i<4;i++){
+  let a=x+10+i*12
+  disk(a,67,5,black);disk(a,67,4,steel);disk(a,67,3,black);disk(a,67,1,light)
+ }
+ b(x+10+Math.round(3*cos(dist/5)),67+Math.round(3*sin(dist/5)),37,1,ice)
+ disk(x+2,55,5,black);disk(x+2,55,3,light);disk(x+2,55,2,cream)
+ b(0,79,160,20,'#383652');b(0,79,160,2,'#abaaca')
+ for(let j=0;j<15;j++){b(j*13,82,8,1,cream);b(j*14,85,1,12,black);b(j*14+1,85,1,11,steel)}
+ b(0,97,160,3,black)
+ // Snow, lamp post and platform shadow
+ for(let i=0;i<98;i++)b((17*i+sin(t+i)*4)%161,(i*i*107+t*(6+i%4))%88,1,1,'#fff5d2a0')
+ b(7,0,3,91,black);b(8,0,1,90,steel);b(4,86,9,5,black);b(8,4,24,3,black);b(28,6,1,5,black);b(23,10,11,2,black);b(24,12,9,8,black);b(25,12,7,7,light);b(26,12,5,5,cream)
+ b(15,90,48,3,'#171c39')
+ sprite(t,mode);c.drawImage(ico,10,28,64,64)
+ if(mode!==2){
+  c.globalCompositeOperation='lighter';let y=78-2*raise(t);disk(65,y,11,'#f04e071e');disk(65,y,7,'#f66c1926')
+  if(t>1.4&&t<2.25)for(let i=0;i<6;i++)b(65+13*cos(i*tau/6),y+13*sin(i*tau/6),2,2,cream)
+ }
+}
+$('special').onclick=()=>{pause();ico.toBlob(b=>download(b,'raccoon-'+$('option').value+'.png'))}
+paint(0);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+</script></html>
